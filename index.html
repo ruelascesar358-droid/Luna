@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1e1b4b">
+<title>Luna 🌙</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: linear-gradient(160deg, #0f172a, #312e81 55%, #581c87);
+    color: #f1f5f9;
+    display: flex; flex-direction: column;
+    height: 100dvh;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 16px; background: rgba(15, 23, 42, .55);
+    border-bottom: 1px solid rgba(255, 255, 255, .08);
+  }
+  header h1 { font-size: 20px; color: #fde68a; font-weight: 600; }
+  header small { display: block; font-size: 12px; color: #a5b4fc; margin-top: 2px; }
+  .icon-btn {
+    background: rgba(255, 255, 255, .1); border: 0; color: #fff;
+    width: 40px; height: 40px; border-radius: 12px; font-size: 20px;
+  }
+  #chat { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .msg {
+    max-width: 85%; padding: 10px 14px; border-radius: 18px;
+    line-height: 1.45; white-space: pre-wrap; word-wrap: break-word; font-size: 16px;
+  }
+  .msg.assistant { align-self: flex-start; background: rgba(255, 255, 255, .12); border-bottom-left-radius: 6px; }
+  .msg.user { align-self: flex-end; background: #7c3aed; border-bottom-right-radius: 6px; }
+  #bar { padding: 8px 16px; font-size: 13px; color: #c7d2fe; text-align: center; min-height: 0; }
+  #bar:empty { display: none; }
+  #prog { height: 6px; background: rgba(255, 255, 255, .15); border-radius: 3px; margin: 6px 16px 0; overflow: hidden; display: none; }
+  #prog div { height: 100%; width: 0; background: #fde68a; transition: width .3s; }
+  #start { padding: 16px; display: none; text-align: center; }
+  #start p { font-size: 14px; color: #c7d2fe; margin-bottom: 10px; }
+  .big {
+    background: #fde68a; color: #1e1b4b; border: 0; font-weight: 700;
+    font-size: 16px; padding: 14px 22px; border-radius: 14px; width: 100%;
+  }
+  form { display: flex; gap: 8px; padding: 10px 12px; background: rgba(15, 23, 42, .55); }
+  #in {
+    flex: 1; border: 0; border-radius: 22px; padding: 12px 16px; font-size: 16px;
+    background: rgba(255, 255, 255, .12); color: #fff; outline: none;
+  }
+  #in::placeholder { color: #a5b4fc; }
+  #go {
+    border: 0; border-radius: 50%; width: 46px; height: 46px; font-size: 20px;
+    background: #7c3aed; color: #fff;
+  }
+  #go:disabled, #in:disabled { opacity: .45; }
+  #panel {
+    position: fixed; inset: 0; background: rgba(2, 6, 23, .8); display: none;
+    align-items: flex-end; z-index: 10;
+  }
+  #panel.open { display: flex; }
+  .sheet {
+    background: #1e1b4b; width: 100%; max-height: 85dvh; overflow-y: auto;
+    border-radius: 22px 22px 0 0; padding: 20px 18px calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+  .sheet h2 { font-size: 18px; color: #fde68a; margin-bottom: 14px; }
+  .sheet label { display: block; font-size: 13px; color: #a5b4fc; margin: 14px 0 6px; }
+  .sheet input, .sheet select {
+    width: 100%; padding: 12px; border-radius: 12px; border: 0; font-size: 16px;
+    background: rgba(255, 255, 255, .12); color: #fff;
+  }
+  .sheet select option { color: #000; }
+  .mem { display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    background: rgba(255, 255, 255, .08); padding: 8px 12px; border-radius: 10px; margin-bottom: 6px; font-size: 14px; }
+  .mem button { background: none; border: 0; color: #fca5a5; font-size: 18px; }
+  .row { display: flex; gap: 8px; margin-top: 16px; }
+  .row button { flex: 1; padding: 12px; border-radius: 12px; border: 0; font-size: 15px; background: rgba(255, 255, 255, .12); color: #fff; }
+  .row button.main { background: #7c3aed; }
+  .hint { font-size: 12px; color: #a5b4fc; margin-top: 8px; }
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Luna 🌙</h1><small id="sub">Tu amiga tranquila, cariñosa y con buen humor</small></div>
+  <button class="icon-btn" id="cfg" aria-label="Ajustes">⚙️</button>
+</header>
+
+<div id="chat"></div>
+<div id="prog"><div></div></div>
+<div id="bar"></div>
+<div id="start">
+  <p id="startTxt"></p>
+  <button class="big" id="startBtn">Despertar a Luna</button>
+</div>
+
+<form id="form" autocomplete="off">
+  <input id="in" placeholder="Escríbele a Luna..." disabled>
+  <button id="go" type="submit" disabled aria-label="Enviar">➤</button>
+</form>
+
+<div id="panel">
+  <div class="sheet">
+    <h2>Ajustes</h2>
+    <label for="nm">Tu nombre</label>
+    <input id="nm" placeholder="Ej: Ana">
+    <label for="md">Modelo</label>
+    <select id="md">
+      <option value="1.5B">1.5B: más lista, más lenta</option>
+      <option value="0.5B">0.5B: más rápida, más sencilla</option>
+    </select>
+    <p class="hint">Si cambias el modelo, se descarga la primera vez que lo uses.</p>
+    <label>Lo que Luna recuerda de ti</label>
+    <div id="memList"></div>
+    <div class="row">
+      <button id="clrChat">Borrar chat</button>
+      <button id="clrMem">Borrar memoria</button>
+    </div>
+    <div class="row"><button class="main" id="save">Guardar y cerrar</button></div>
+  </div>
+</div>
+
+<script type="module">
+import { pipeline, TextStreamer, env } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.0";
+
+const $ = (id) => document.getElementById(id);
+const K = { mem: "luna_mem", chat: "luna_chat", name: "luna_name", model: "luna_model" };
+const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+
+const PERSONA =
+  "Te llamas Luna. Eres una asistente cariñosa, graciosa y tranquila. " +
+  "Hablas en español sencillo y cercano, como una buena amiga. " +
+  "Haces bromas suaves, nunca hirientes. Hablas con calma y paciencia. " +
+  "Muestras interés real por la persona. Respondes corto, máximo 4 o 5 frases. " +
+  "Si no sabes algo, lo dices con sinceridad.";
+
+const EXTRACT =
+  "Extrae datos personales duraderos del usuario (nombre, gustos, familia, trabajo, metas). " +
+  "Responde SOLO con datos cortos separados por punto y coma, sin explicación. " +
+  "Si no hay datos nuevos, responde exactamente: NADA";
+
+const GREETING = "¡Hola! Soy Luna 🌙 Qué bueno que llegaste. ¿Cómo estás hoy?";
+const MODELS = { "0.5B": "onnx-community/Qwen2.5-0.5B-Instruct", "1.5B": "onnx-community/Qwen2.5-1.5B-Instruct" };
+
+let mem = load(K.mem, []);
+let chat = load(K.chat, []);
+let name = load(K.name, "");
+let modelKey = load(K.model, "0.5B");
+if (!MODELS[modelKey]) modelKey = "0.5B";
+let gen = null;
+let busy = false;
+
+function modelId() { return MODELS[modelKey]; }
+
+function bubble(role, text) {
+  const d = document.createElement("div");
+  d.className = "msg " + role;
+  d.textContent = text;
+  $("chat").appendChild(d);
+  $("chat").scrollTop = $("chat").scrollHeight;
+  return d;
+}
+
+function renderChat() {
+  $("chat").innerHTML = "";
+  bubble("assistant", name ? "¡Hola de nuevo, " + name + "! 🌙 ¿Cómo estás hoy?" : GREETING);
+  chat.forEach((m) => bubble(m.role, m.content));
+}
+
+function system() {
+  let s = PERSONA;
+  if (name) s += " Hablas con " + name + ".";
+  if (mem.length) s += " Recuerdas esto de la persona: " + mem.join("; ") + ". Úsalo con naturalidad, sin repetirlo todo.";
+  return s;
+}
+
+function setBar(t) { $("bar").textContent = t || ""; }
+function setProg(p) {
+  $("prog").style.display = p == null ? "none" : "block";
+  if (p != null) $("prog").firstElementChild.style.width = Math.round(p * 100) + "%";
+}
+function lock(v) { $("in").disabled = v; $("go").disabled = v; }
+
+
+async function isCached(id) {
+  try {
+    const c = await caches.open("transformers-cache");
+    const ks = await c.keys();
+    return ks.some((r) => r.url.includes(id) && r.url.includes(".onnx"));
+  } catch (e) { return false; }
+}
+
+async function wake() {
+  $("start").style.display = "none";
+  const id = modelId();
+  const files = {};
+  try {
+    setBar("Despertando a Luna... la primera vez descarga el modelo.");
+    setProg(0);
+    gen = await pipeline("text-generation", id, {
+      device: "wasm",
+      dtype: "q4",
+      progress_callback: (p) => {
+        if (p.status === "progress" && p.total) {
+          files[p.file] = { l: p.loaded, t: p.total };
+          let l = 0, t = 0;
+          for (const k in files) { l += files[k].l; t += files[k].t; }
+          setProg(t ? l / t : 0);
+          setBar("Descargando el cerebro de Luna... " + Math.round((l / t) * 100) + "%");
+        } else if (p.status === "ready") {
+          setBar("Casi lista...");
+        }
+      },
+    });
+    setProg(null);
+    setBar("");
+    lock(false);
+    $("in").focus();
+  } catch (e) {
+    setProg(null);
+    setBar("No pude despertar a Luna: " + (e && e.message ? e.message : e));
+    $("startTxt").textContent = "Algo falló. Puedes intentarlo otra vez.";
+    $("startBtn").textContent = "Reintentar";
+    $("start").style.display = "block";
+  }
+}
+
+async function learn(text) {
+  if (text.length < 15) return;
+  try {
+    const r = await gen(
+      [{ role: "system", content: EXTRACT }, { role: "user", content: text }],
+      { max_new_tokens: 40, do_sample: false }
+    );
+    const out = r[0].generated_text.at(-1).content || "";
+    const nuevos = out.split(/;|\n/)
+      .map((x) => x.trim().replace(/^[-•\d.\s]+/, ""))
+      .filter((x) => x.length > 2 && x.length < 80 && !/nada/i.test(x));
+    if (nuevos.length) {
+      mem = mem.concat(nuevos.filter((x) => !mem.includes(x))).slice(-40);
+      save(K.mem, mem);
+    }
+  } catch (e) {}
+}
+
+async function send(text) {
+  if (!gen || busy || !text) return;
+  busy = true; lock(true);
+  chat.push({ role: "user", content: text });
+  bubble("user", text);
+  const out = bubble("assistant", "…");
+  let full = "";
+  try {
+    const msgs = [{ role: "system", content: system() }].concat(chat.slice(-8));
+    const streamer = new TextStreamer(gen.tokenizer, {
+      skip_prompt: true,
+      skip_special_tokens: true,
+      callback_function: (t) => { full += t; out.textContent = full; $("chat").scrollTop = $("chat").scrollHeight; },
+    });
+    await gen(msgs, { max_new_tokens: 160, do_sample: true, temperature: 0.8, top_p: 0.9, streamer });
+    full = full.trim() || "…";
+    out.textContent = full;
+    chat.push({ role: "assistant", content: full });
+    chat = chat.slice(-40);
+    save(K.chat, chat);
+    setBar("Luna está anotando lo importante...");
+    await learn(text);
+    setBar("");
+  } catch (e) {
+    out.textContent = "Uy, algo falló. Intenta de nuevo.";
+    setBar("");
+  }
+  busy = false; lock(false); $("in").focus();
+}
+
+function renderMem() {
+  const box = $("memList");
+  box.innerHTML = "";
+  if (!mem.length) { box.innerHTML = '<p class="hint">Todavía no recuerda nada de ti.</p>'; return; }
+  mem.forEach((m, i) => {
+    const d = document.createElement("div");
+    d.className = "mem";
+    const s = document.createElement("span");
+    s.textContent = m;
+    const b = document.createElement("button");
+    b.textContent = "✕";
+    b.onclick = () => { mem.splice(i, 1); save(K.mem, mem); renderMem(); };
+    d.appendChild(s); d.appendChild(b);
+    box.appendChild(d);
+  });
+}
+
+$("form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const t = $("in").value.trim();
+  $("in").value = "";
+  send(t);
+});
+$("cfg").onclick = () => { $("nm").value = name; $("md").value = modelKey; renderMem(); $("panel").classList.add("open"); };
+$("clrChat").onclick = () => { chat = []; save(K.chat, chat); renderChat(); };
+$("clrMem").onclick = () => { mem = []; save(K.mem, mem); renderMem(); };
+$("save").onclick = () => {
+  name = $("nm").value.trim(); save(K.name, name);
+  const nuevo = $("md").value;
+  $("panel").classList.remove("open");
+  if (nuevo !== modelKey) { modelKey = nuevo; save(K.model, modelKey); location.reload(); return; }
+  renderChat();
+};
+$("startBtn").onclick = wake;
+
+renderChat();
+lock(true);
+
+(async function init() {
+  if (await isCached(modelId())) { wake(); return; }
+  $("startTxt").textContent = "La primera vez Luna descarga su cerebro (" + (modelKey === "1.5B" ? "cerca de 1 GB" : "unos 400 MB") + "). Conéctate a wifi.";
+  $("start").style.display = "block";
+})();
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+</script>
+</body>
+</html>
